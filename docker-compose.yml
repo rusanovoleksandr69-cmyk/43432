@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    volumes:
+      - .:/app
+    environment:
+      - FLASK_ENV=development
+      # Можеш вказувати свої API ключі прямо тут, або вони будуть зчитані з твого .env файлу
+    env_file:
+      - .env

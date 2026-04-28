@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Вхід — Diary App{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+  <div class="auth-form glass">
+    <h2>Вхід</h2>
+    <p class="auth-subtitle">Ваш особистий щоденник чекає</p>
+
+    <div class="form-group">
+      <label>Імʼя або Email</label>
+      <input type="text" id="username" placeholder="Введіть імʼя або email"
+             autocomplete="username">
+    </div>
+
+    <div class="form-group">
+      <label>Пароль</label>
+      <input type="password" id="password" placeholder="••••••••"
+             autocomplete="current-password">
+    </div>
+
+    <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">
+      Увійти
+    </button>
+
+    <p class="auth-link">
+      Немає акаунту? <a href="/auth/register">Зареєструватись</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function doLogin() {
+    const btn = document.getElementById('loginBtn');
+    btn.disabled = true;
+    btn.textContent = 'Вхід...';
+
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+
+    try {
+      const res = await fetch('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        showNotification('✅ ' + data.message, 'success');
+        setTimeout(() => window.location.href = data.redirect, 800);
+      } else {
+        showNotification('❌ ' + data.message, 'error');
+        if (data.needs_verification) {
+          setTimeout(() => window.location.href = data.redirect, 2000);
+        }
+      }
+    } catch {
+      showNotification('❌ Помилка зʼєднання', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Увійти';
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+</script>
+{% endblock %}

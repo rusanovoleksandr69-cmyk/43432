@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}Батя панель — Diary App{% endblock %}
+{% block nav_admin %}active{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px;">
+
+  <h1 class="page-title">Батя панель</h1>
+
+  <!-- Статистика -->
+  <div class="glass" style="padding: 1.2rem 1.8rem; margin-bottom: 1.5rem;
+                             display: flex; gap: 2rem; align-items: center;">
+    <div>
+      <div style="font-size: 0.78rem; color: var(--text-muted);
+                  text-transform: uppercase; letter-spacing: 0.08em;">
+        Всього користувачів
+      </div>
+      <div id="userCount"
+           style="font-size: 2rem; font-weight: 700; color: var(--accent-3);">
+        —
+      </div>
+    </div>
+  </div>
+
+  <!-- Таблиця користувачів -->
+  <div class="glass" style="padding: 1.5rem;">
+    <h3 style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+               letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 1.2rem;">
+      Список користувачів
+    </h3>
+
+    <div id="usersList">
+      <div style="color: var(--text-muted); text-align: center; padding: 2rem;">
+        Ожиданія... 😎
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Модальне вікно підтвердження видалення -->
+<div id="confirmModal" style="
+  display: none;
+  position: fixed; inset: 0; z-index: 9998;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(4px);
+  align-items: center; justify-content: center;">
+
+  <div class="glass" style="padding: 2rem; max-width: 380px; width: 90%; text-align: center;">
+    <div style="font-size: 2rem; margin-bottom: 1rem;">⚠️</div>
+    <h3 style="margin-bottom: 0.5rem;">бан дебіла?</h3>
+    <p id="confirmText"
+       style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem;">
+    </p>
+    <div style="display: flex; gap: 1rem; justify-content: center;">
+      <button class="btn btn-ghost" onclick="closeModal()">Скасувати</button>
+      <button class="btn btn-danger" id="confirmBtn" onclick="confirmDelete()">
+        Видалити
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let deleteTargetId = null;
+  let deleteTargetName = null;
+
+  /* ===== ЗАВАНТАЖУЄМО СПИСОК КОРИСТУВАЧІВ ===== */
+  async function loadUsers() {
+    try {
+      const res  = await fetch('/admin/users');
+      const data = await res.json();
+
+      if (!data.success) {
+        showNotification('❌ ' + data.message, 'error');
+        return;
+      }
+
+      document.getElementById('userCount').textContent = data.count;
+      renderUsers(data.users);
+
+    } catch {
+      showNotification('❌ Помилка завантаження', 'error');
+    }
+  }
+
+  /* ===== РЕНДЕРИМО ТАБЛИЦЮ ===== */
+  function renderUsers(users) {
+    const container = document.getElementById('usersList');
+
+    if (users.length === 0) {
+      container.innerHTML = `
+        <div style="color:var(--text-muted); text-align:center; padding:2rem;">
+          Користувачів немає
+        </div>`;
+      return;
+    }
+
+    // Будуємо рядки таблиці для кожного користувача
+    const rows = users.map(u => {
+      const isAdmin   = u.is_admin;
+      const verified  = u.is_verified;
+      const date      = u.created_at.slice(0, 10);
+
+      // Адміна не можна видалити — кнопка неактивна
+      const deleteBtn = isAdmin
+        ? `<button class="btn btn-ghost"
+                   style="opacity:0.3; cursor:not-allowed; font-size:0.8rem;"
+                   disabled>
+             🛡 Адмін
+           </button>`
+        : `<button class="btn btn-danger"
+                   style="font-size:0.8rem; padding:0.4rem 0.9rem;"
+                   onclick="askDelete(${u.id}, '${u.username}')">
+             🗑 Видалити
+           </button>`;
+
+      return `
+        <div style="
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+          padding: 0.9rem 0;
+          border-bottom: 1px solid var(--border);
+        ">
+          <!-- Аватар або літера -->
+          <div style="
+            width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+            background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 1rem; color: white;
+            overflow: hidden;
+          ">
+            ${u.profile_photo
+              ? `<img src="${u.profile_photo}"
+                      style="width:100%; height:100%; object-fit:cover;">`
+              : u.username[0].toUpperCase()
+            }
+          </div>
+
+          <!-- Інфо -->
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-weight: 600; font-size: 0.92rem;">
+              ${u.username}
+              ${isAdmin ? '<span style="color:var(--warning); font-size:0.75rem;"> 🛡 адмін</span>' : ''}
+            </div>
+            <div style="color:var(--text-muted); font-size:0.8rem;">
+              ${u.email}
+            </div>
+          </div>
+
+          <!-- Статус -->
+          <div style="flex-shrink: 0;">
+            <span class="badge ${verified ? 'badge-success' : 'badge-warning'}"
+                  style="font-size:0.72rem;">
+              ${verified ? '✅ Верифікований' : '⚠️ Ні'}
+            </span>
+          </div>
+
+          <!-- Дата реєстрації -->
+          <div style="color:var(--text-dim); font-size:0.8rem; flex-shrink:0;">
+            ${date}
+          </div>
+
+          <!-- Кнопка видалення -->
+          <div style="flex-shrink: 0;">
+            ${deleteBtn}
+          </div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = rows;
+  }
+
+  /* ===== ВІДКРИВАЄМО МОДАЛКУ ПІДТВЕРДЖЕННЯ ===== */
+  function askDelete(userId, username) {
+    deleteTargetId   = userId;
+    deleteTargetName = username;
+
+    document.getElementById('confirmText').textContent =
+      `Ви впевнені що хочете видалити "${username}"? Вся його бездарность пропаде в небуття!`;
+
+    const modal = document.getElementById('confirmModal');
+    modal.style.display = 'flex';
+  }
+
+  function closeModal() {
+    document.getElementById('confirmModal').style.display = 'none';
+    deleteTargetId = null;
+    deleteTargetName = null;
+  }
+
+  /* ===== ПІДТВЕРДЖУЄМО ВИДАЛЕННЯ ===== */
+  async function confirmDelete() {
+    if (!deleteTargetId) return;
+
+    const btn = document.getElementById('confirmBtn');
+    btn.disabled = true;
+    btn.textContent = 'Видалення...';
+
+    try {
+      const res  = await fetch(`/admin/users/${deleteTargetId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        showNotification('✅ ' + data.message, 'success');
+        closeModal();
+        loadUsers(); // Перезавантажуємо список
+      } else {
+        showNotification('❌ ' + data.message, 'error');
+      }
+    } catch {
+      showNotification('❌ Помилка при видаленні', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Видалити';
+    }
+  }
+
+  // Закриваємо модалку кліком на фон
+  document.getElementById('confirmModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+
+  // Завантажуємо при відкритті сторінки
+  loadUsers();
+</script>
+{% endblock %}

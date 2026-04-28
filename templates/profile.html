@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}Профіль — Diary App{% endblock %}
+{% block nav_profile %}active{% endblock %}
+
+{% block content %}
+<div class="profile-page">
+
+  <!-- ======= ВЕРХНЯ КАРТКА ======= -->
+  <div class="profile-header-card glass">
+    <div class="avatar-wrap">
+      <img id="avatarImg"
+           src="{{ user.profile_photo if user.profile_photo else '' }}"
+           alt="avatar"
+           class="avatar-img {% if not user.profile_photo %}avatar-hidden{% endif %}">
+      <div id="avatarPlaceholder"
+           class="avatar-placeholder {% if user.profile_photo %}avatar-hidden{% endif %}">
+        {{ user.username[0].upper() }}
+      </div>
+      <label class="avatar-edit-btn" title="Змінити фото">
+        📷
+        <input type="file" id="photoInput" accept="image/*" style="display:none">
+      </label>
+    </div>
+
+    <div class="profile-name" id="displayUsername">{{ user.username }}</div>
+
+    <div class="profile-badges">
+      {% if user.is_admin %}
+        <span class="badge badge-warning">🛡 Адмін</span>
+      {% endif %}
+      {% if user.location %}
+        <span class="badge badge-info">📍 {{ user.location }}</span>
+      {% endif %}
+      {% if user.birthday %}
+        <span class="badge badge-info">🎂 {{ user.birthday }}</span>
+      {% endif %}
+    </div>
+
+    {% if user.bio %}
+      <p class="profile-bio-display" id="bioPreviewer">{{ user.bio }}</p>
+    {% else %}
+      <p class="profile-bio-display" id="bioPreviewer"
+         style="color:var(--text-dim)">Розкажіть про себе...</p>
+    {% endif %}
+
+    <div style="margin-top:0.8rem; font-size:0.78rem; color:var(--text-dim);">
+      В Diary з {{ user.created_at[:10] }}
+    </div>
+
+    <div id="uploadProgress"
+         style="display:none; margin-top:0.8rem; color:var(--accent-3); font-size:0.88rem;">
+      ⏳ Завантаження фото...
+    </div>
+  </div>
+
+  <!-- ======= АЧІВКИ ======= -->
+  <div class="profile-edit-card glass" id="achievementsCard">
+    <h3>🏆 Досягнення у тренуваннях</h3>
+    <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:1.2rem;">
+      Пиши у щоденнику: <em>«пожав 100кг»</em>, <em>«присід 1х90»</em>, <em>«тяга 120 кг»</em> — і ачівки розблокуються автоматично!
+    </p>
+    <div id="achievementsList">
+      <div style="color:var(--text-dim);font-size:0.9rem;">⏳ Завантаження...</div>
+    </div>
+  </div>
+
+  <!-- ======= ПРО СЕБЕ ======= -->
+  <div class="profile-edit-card glass">
+    <h3>✦ Про себе</h3>
+    <div class="form-group">
+      <label>Розкажіть про себе</label>
+      <textarea id="bio" rows="3"
+                placeholder="Кілька слів про себе, захоплення...">{{ user.bio or '' }}</textarea>
+    </div>
+    <div class="form-group">
+      <label>Місто / Країна</label>
+      <input type="text" id="location"
+             value="{{ user.location or '' }}"
+             placeholder="Наприклад: Київ, Україна">
+    </div>
+    <div class="form-group">
+      <label>День народження</label>
+      <input type="date" id="birthday" value="{{ user.birthday or '' }}">
+    </div>
+  </div>
+
+  <!-- ======= АКАУНТ ======= -->
+  <div class="profile-edit-card glass">
+    <h3>⚙ Акаунт</h3>
+    <div class="form-group">
+      <label>Імʼя користувача</label>
+      <input type="text" id="newUsername" value="{{ user.username }}">
+    </div>
+  </div>
+
+  <button class="btn btn-primary"
+          style="width:100%; justify-content:center;"
+          onclick="saveAll()">
+    💾 Зберегти всі зміни
+  </button>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  /* ===== ФОТО ===== */
+  document.getElementById('photoInput').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showNotification('❌ Файл занадто великий (макс. 5 МБ)', 'error'); return;
+    }
+    const reader = new FileReader();
+    reader.onload = async ev => {
+      const base64 = ev.target.result;
+      document.getElementById('avatarImg').src = base64;
+      document.getElementById('avatarImg').classList.remove('avatar-hidden');
+      document.getElementById('avatarPlaceholder').classList.add('avatar-hidden');
+      const sa = document.getElementById('sidebarAvatar');
+      const sp = document.getElementById('sidebarAvatarPlaceholder');
+      if (sa) { sa.src = base64; sa.classList.remove('avatar-hidden'); }
+      if (sp) sp.style.display = 'none';
+      document.getElementById('uploadProgress').style.display = 'block';
+      try {
+        const res  = await fetch('/user/profile/photo', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ photo: base64 }),
+        });
+        const data = await res.json();
+        showNotification(data.success ? '✅ Фото оновлено!' : '❌ ' + data.message,
+                         data.success ? 'success' : 'error');
+      } catch { showNotification('❌ Помилка при завантаженні', 'error'); }
+      finally  { document.getElementById('uploadProgress').style.display = 'none'; }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  /* ===== ЗБЕРЕГТИ ПРОФІЛЬ ===== */
+  async function saveAll() {
+    const payload = {
+      username: document.getElementById('newUsername').value.trim(),
+      bio:      document.getElementById('bio').value.trim(),
+      location: document.getElementById('location').value.trim(),
+      birthday: document.getElementById('birthday').value,
+    };
+    try {
+      const res  = await fetch('/user/profile/update', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showNotification('✅ Профіль оновлено!', 'success');
+        document.getElementById('displayUsername').textContent = payload.username;
+        document.getElementById('bioPreviewer').textContent =
+          payload.bio || 'Розкажіть про себе...';
+      } else {
+        showNotification('❌ ' + data.message, 'error');
+      }
+    } catch { showNotification('❌ Помилка зʼєднання', 'error'); }
+  }
+
+  /* ===== АЧІВКИ ===== */
+  const EXERCISE_NAMES = {
+    bench:    { label: 'Жим лежачи', icon: '🏋️' },
+    squat:    { label: 'Присідання', icon: '🦵' },
+    deadlift: { label: 'Тяга',       icon: '💪' },
+  };
+
+  async function loadAchievements() {
+    try {
+      const res  = await fetch('/user/achievements');
+      const data = await res.json();
+      if (!data.success) return;
+      const ach       = data.achievements;
+      const container = document.getElementById('achievementsList');
+      let html = '';
+      for (const [key, info] of Object.entries(EXERCISE_NAMES)) {
+        const ex = ach[key];
+        if (!ex) continue;
+        html += `<div class="ach-exercise">
+          <div class="ach-exercise-title">
+            <span>${info.icon}</span><span>${info.label}</span>
+            ${ex.max > 0
+              ? `<span class="ach-max-badge">макс. ${ex.max} кг</span>`
+              : '<span class="ach-max-badge ach-locked-badge">ще немає записів</span>'}
+          </div>
+          <div class="ach-grid">`;
+        for (const weight of ex.all) {
+          const unlocked = ex.unlocked.includes(weight);
+          html += `<div class="ach-item ${unlocked ? 'ach-unlocked' : 'ach-locked'}"
+               title="${unlocked ? `✅ ${weight} кг` : `🔒 ${weight} кг`}">
+              <div class="ach-weight">${weight}</div>
+              <div class="ach-unit">кг</div>
+              ${unlocked ? '<div class="ach-glow"></div>' : ''}
+            </div>`;
+        }
+        html += `</div></div>`;
+      }
+      if (ach.total === 0) {
+        html = `<div class="ach-empty">
+          <div style="font-size:2rem;margin-bottom:0.5rem;">📝</div>
+          <div>Почни писати у щоденнику про тренування!</div>
+        </div>`;
+      }
+      container.innerHTML = html;
+    } catch {
+      document.getElementById('achievementsList').innerHTML =
+        '<div style="color:var(--text-dim)">❌ Не вдалось завантажити</div>';
+    }
+  }
+
+  loadAchievements();
+</script>
+{% endblock %}

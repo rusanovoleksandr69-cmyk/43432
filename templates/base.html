@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Diary App{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+  <div id="cursor-glow"></div>
+
+  {% if logged_in %}
+  <div class="app-layout">
+    <nav class="sidebar">
+      <div class="sidebar-brand">📔 <span>Diary</span></div>
+
+      <a href="/api/notes/calendar"
+         class="nav-item {% block nav_calendar %}{% endblock %}">
+        <span class="nav-icon">📅</span>
+        <span>Календар</span>
+      </a>
+
+      <a href="/user/profile"
+         class="nav-item {% block nav_profile %}{% endblock %}">
+        <span class="nav-icon">👤</span>
+        <span>Профіль</span>
+      </a>
+
+      {% if is_admin %}
+      <a href="/admin/"
+         class="nav-item {% block nav_admin %}{% endblock %}"
+         style="color: var(--warning);">
+        <span class="nav-icon">🛡</span>
+        <span>Адмін</span>
+      </a>
+      {% endif %}
+
+      <button class="nav-item" onclick="logout()" style="color: var(--danger);">
+        <span class="nav-icon">🚪</span>
+        <span>Вихід</span>
+      </button>
+
+      <div class="sidebar-profile">
+        <a href="/user/profile" class="sidebar-user">
+          {% if profile_photo %}
+            <img class="sidebar-avatar" src="{{ profile_photo }}" alt="avatar" id="sidebarAvatar">
+          {% else %}
+            <div class="sidebar-avatar-placeholder" id="sidebarAvatarPlaceholder">
+              {{ username[0].upper() if username else '?' }}
+            </div>
+            <img class="sidebar-avatar avatar-hidden" src="" alt="avatar" id="sidebarAvatar">
+          {% endif %}
+          <span class="sidebar-username">{{ username }}</span>
+        </a>
+      </div>
+    </nav>
+
+    <main class="main-content">
+      {% block content %}{% endblock %}
+    </main>
+
+    <!-- ===== AI CHAT WIDGET ===== -->
+    <button id="aiChatTrigger" class="ai-chat-trigger" title="AI Тренер">
+      <span class="ai-chat-trigger-icon">🤖</span>
+      <span class="ai-chat-trigger-pulse"></span>
+    </button>
+
+    <div id="aiChatPanel" class="ai-chat-panel">
+
+      <!-- Заголовок -->
+      <div class="ai-chat-header">
+        <div class="ai-chat-header-info">
+          <span class="ai-chat-header-avatar">🤖</span>
+          <div>
+            <div class="ai-chat-header-title">AI Тренер</div>
+            <div class="ai-chat-header-status" id="ollamaStatus">● Gemini</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="ai-icon-btn" id="aiSessionsBtn" title="Історія чатів">📋</button>
+          <button class="ai-icon-btn" id="aiNewChatBtn" title="Новий чат">✏️</button>
+          <button id="aiChatClose" class="ai-chat-close" title="Закрити">✕</button>
+        </div>
+      </div>
+
+      <!-- Панель сесій (прихована за замовчуванням) -->
+      <div id="aiSessionsPanel" class="ai-sessions-panel" style="display:none;">
+        <div class="ai-sessions-header">
+          <span>💬 Історія чатів</span>
+          <button class="ai-sessions-close" onclick="window.aiChat.hideSessions()">✕</button>
+        </div>
+        <div id="aiSessionsList" class="ai-sessions-list">
+          <div class="ai-sessions-empty">Завантаження...</div>
+        </div>
+      </div>
+
+      <!-- Назва поточного чату -->
+      <div id="aiCurrentChat" class="ai-current-chat" style="display:none;">
+        <span id="aiCurrentChatTitle">Новий чат</span>
+      </div>
+
+      <!-- Повідомлення -->
+      <div id="aiChatMessages" class="ai-chat-messages"></div>
+
+      <!-- Анімація читання -->
+      <div id="aiReadingBar" class="ai-reading-bar" style="display:none;">
+        <div class="ai-reading-shimmer"></div>
+        <span id="aiReadingText" class="ai-reading-text">Думаю...</span>
+      </div>
+
+      <!-- Інпут -->
+      <div class="ai-chat-footer">
+        <textarea id="aiChatInput"
+                  class="ai-chat-input"
+                  placeholder="Напиши повідомлення..."
+                  rows="1"></textarea>
+        <button id="aiChatSend" class="ai-chat-send" title="Надіслати">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <!-- ===== /AI CHAT WIDGET ===== -->
+
+  </div>
+
+  {% else %}
+  <div class="auth-layout">
+    {{ self.content() }}
+  </div>
+  {% endif %}
+
+  <div id="notification" class="notification"></div>
+
+  <script>
+    const glow = document.getElementById('cursor-glow');
+    document.addEventListener('mousemove', e => {
+      glow.style.left = e.clientX + 'px';
+      glow.style.top  = e.clientY + 'px';
+    });
+
+    function showNotification(message, type = 'info') {
+      const n = document.getElementById('notification');
+      n.textContent = message;
+      n.className = `notification show ${type}`;
+      setTimeout(() => n.classList.remove('show'), 3500);
+    }
+
+    function logout() {
+      fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+        .then(r => r.json())
+        .then(d => {
+          if (d.success) {
+            showNotification('До побачення!', 'success');
+            setTimeout(() => window.location.href = d.redirect, 900);
+          }
+        })
+        .catch(() => showNotification('❌ Помилка при виході', 'error'));
+    }
+  </script>
+
+  <script src="{{ url_for('static', filename='js/ai-chat.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

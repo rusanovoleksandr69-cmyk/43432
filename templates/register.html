@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Реєстрація — Diary App{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+  <div class="auth-form glass">
+    <h2>Реєстрація</h2>
+    <p class="auth-subtitle">Почніть вести щоденник вже сьогодні</p>
+
+    <div class="form-group">
+      <label>Імʼя користувача</label>
+      <input type="text" id="username" placeholder="Мінімум 3 символи"
+             autocomplete="username">
+    </div>
+
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" id="email" placeholder="your@email.com"
+             autocomplete="email">
+    </div>
+
+    <div class="form-group">
+      <label>Пароль</label>
+      <input type="password" id="password" placeholder="Мінімум 6 символів"
+             autocomplete="new-password">
+    </div>
+
+    <button class="btn btn-primary" id="regBtn" onclick="doRegister()">
+      Зареєструватись
+    </button>
+
+    <p class="auth-link">
+      Вже маєте акаунт? <a href="/auth/login">Увійти</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function doRegister() {
+    const btn = document.getElementById('regBtn');
+    btn.disabled = true;
+    btn.textContent = 'Реєстрація...';
+
+    const username = document.getElementById('username').value;
+    const email    = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+
+    try {
+      const res = await fetch('/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email, password }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        showNotification('✅ ' + data.message, 'success');
+        setTimeout(() => {
+          window.location.href = '/auth/verify-email?user_id=' + data.user_id;
+        }, 1500);
+      } else {
+        showNotification('❌ ' + data.message, 'error');
+      }
+    } catch {
+      showNotification('❌ Помилка зʼєднання', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Зареєструватись';
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') doRegister();
+  });
+</script>
+{% endblock %}

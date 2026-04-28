@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Календар — Diary App{% endblock %}
+<!-- Передаємо клас "active" для пункту "Календар" у sidebar -->
+{% block nav_calendar %}active{% endblock %}
+
+{% block content %}
+<div class="calendar-container">
+  <h1 class="page-title">Мій щоденник</h1>
+
+  <div class="calendar-wrapper">
+    <!-- Ліва частина: календар -->
+    <div class="calendar glass">
+      <div class="calendar-nav">
+        <button id="prevMonth" class="btn-nav">◀</button>
+        <h3 id="monthYear"></h3>
+        <button id="nextMonth" class="btn-nav">▶</button>
+      </div>
+      <div id="calendarGrid" class="calendar-grid"></div>
+    </div>
+
+    <!-- Права частина: редактор нотатки -->
+    <div class="note-editor glass">
+      <div class="note-header">
+        <h3>📝 <span id="selectedDate">Оберіть день</span></h3>
+        <button id="deleteBtn" class="btn btn-danger"
+                style="display:none; padding:0.45rem 0.9rem; font-size:0.82rem;">
+          🗑 Видалити
+        </button>
+      </div>
+      <textarea id="noteContent"
+                placeholder="Напишіть щось про цей день..."></textarea>
+      <button id="saveBtn" class="btn btn-primary">💾 Зберегти</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/calendar.js') }}"></script>
+{% endblock %}
